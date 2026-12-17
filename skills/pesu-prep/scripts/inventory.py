@@ -26,8 +26,12 @@ def to_pdf(p, tmp):
     lo = shutil.which("soffice") or shutil.which("libreoffice")
     if not lo:
         return None
-    subprocess.run([lo, "--headless", "--convert-to", "pdf", "--outdir", str(tmp), str(p)], capture_output=True, timeout=300)
-    q = tmp / (p.stem + ".pdf")
+    # One folder per source file, so same-named decks in different folders never overwrite each other
+    # and a stale PDF from an earlier run is never mistaken for a fresh conversion.
+    d = tmp / hashlib.md5(str(p.resolve()).encode()).hexdigest()[:8]
+    shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
+    subprocess.run([lo, "--headless", "--convert-to", "pdf", "--outdir", str(d), str(p)], capture_output=True, timeout=300)
+    q = d / (p.stem + ".pdf")
     return q if q.exists() else None
 
 def main():
@@ -44,11 +48,14 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     tdir.mkdir(parents=True, exist_ok=True)
     tmp = tdir / "_converted"; tmp.mkdir(exist_ok=True)
+    tdir_abs = tdir.resolve()
     docs = []
     for root in args:
         rp = pathlib.Path(root)
         for p in ([rp] if rp.is_file() else sorted(rp.rglob("*"))):
             if p.suffix.lower() not in (".pdf", ".pptx", ".ppt", ".docx", ".doc") or p.name.startswith("~$"):
+                continue
+            if tdir_abs in p.resolve().parents:  # our own text/converted output, if --text-dir sits inside a scanned folder
                 continue
             pdf = to_pdf(p, tmp)
             if not pdf:

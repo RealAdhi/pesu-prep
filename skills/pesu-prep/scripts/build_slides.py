@@ -32,7 +32,7 @@ Trimming rules (learned the hard way — do not loosen them):
     and the next page is longer;
   * never drop a page just because its title repeats.
 """
-import json, re, sys, subprocess, pathlib, shutil
+import html, json, re, sys, subprocess, pathlib, shutil
 from pypdf import PdfReader, PdfWriter
 
 def norm(t): return re.sub(r"\s+", " ", t).strip()
@@ -49,6 +49,16 @@ def chrome():
         if pathlib.Path(c).exists():
             return c
     sys.exit("No Chrome/Chromium found.")
+
+def print_pdf(html_path, out):
+    """Print an HTML file to PDF with headless Chrome; exit loudly if no PDF comes out."""
+    out = pathlib.Path(out)
+    out.unlink(missing_ok=True)
+    r = subprocess.run([chrome(), "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--print-to-pdf={out.resolve()}", pathlib.Path(html_path).resolve().as_uri()],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    if not out.exists() or out.stat().st_size == 0:
+        sys.exit(f"Chrome did not produce {out} (exit {r.returncode}).\n{(r.stderr or '').strip()[-800:]}")
 
 def keep_pages(n, texts, force):
     drop, seen = set(), set()
@@ -70,7 +80,8 @@ def keep_pages(n, texts, force):
 def guide_html(course, u, rows, total, orig):
     star = {3: "★★★", 2: "★★", 1: "★", 0: ""}
     lab = {3: "Read properly", 2: "Glance", 1: "Flip fast", 0: ""}
-    tr = "".join(f"<tr class='p{p}'><td>{a}–{b}</td><td>{star[p]} {lab[p]}</td><td>{t}</td><td>{note}</td></tr>"
+    esc = html.escape
+    tr = "".join(f"<tr class='p{p}'><td>{a}–{b}</td><td>{star[p]} {lab[p]}</td><td>{esc(t)}</td><td>{esc(note)}</td></tr>"
                  for a, b, t, p, note in rows)
     return f"""<!DOCTYPE html><html><head><meta charset='utf-8'><style>
 @page{{size:A4 landscape;margin:12mm}} body{{font-family:'DejaVu Sans',sans-serif;font-size:10.5pt;color:#1b1b1b}}
@@ -78,8 +89,8 @@ h1{{color:#12355b;font-size:19pt;margin:0}} .s{{color:#555;margin:3px 0 10px}}
 table{{border-collapse:collapse;width:100%}} th,td{{border:1px solid #b9c4d0;padding:4px 7px;text-align:left;vertical-align:top}}
 th{{background:#12355b;color:#fff}} tr.p3 td:nth-child(2){{color:#a40000;font-weight:bold}} tr.p2 td:nth-child(2){{color:#8a5a00;font-weight:bold}}
 tr.p1 td{{color:#666}} td:first-child{{white-space:nowrap;font-weight:bold}}</style></head><body>
-<h1>{u['title']} — Slide guide</h1>
-<div class='s'>{course}. Page numbers are the page numbers of THIS PDF (this guide is page 1). {total} slide pages, cut down from {orig}
+<h1>{esc(u['title'])} — Slide guide</h1>
+<div class='s'>{esc(course)}. Page numbers are the page numbers of THIS PDF (this guide is page 1). {total} slide pages, cut down from {orig}
 by removing duplicate slides, animation build-ups and "Thank You" pages. Suggested time: ~{u.get('minutes', 20)} min.
 The notes file for this unit has every formula and solved numerical — the slides are for pictures and the professor's framing.</div>
 <table><tr><th>Pages</th><th>Priority</th><th>Topic</th><th>How to read</th></tr>{tr}</table></body></html>"""
@@ -101,8 +112,7 @@ def build(cfg, u):
     h = out_dir / f".guide_u{u['unit']}.html"
     h.write_text(guide_html(cfg.get("course", ""), u, rows, len(keep), n), encoding="utf-8")
     gp = out_dir / f".guide_u{u['unit']}.pdf"
-    subprocess.run([chrome(), "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--print-to-pdf={gp}", h.resolve().as_uri()], capture_output=True, timeout=180)
+    print_pdf(h, gp)
     w = PdfWriter()
     for pg in PdfReader(str(gp)).pages:
         w.add_page(pg)

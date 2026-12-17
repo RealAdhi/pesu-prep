@@ -51,6 +51,16 @@ def chrome():
             return c
     sys.exit("No Chrome/Chromium found for PDF rendering.")
 
+def print_pdf(html_path, out):
+    """Print an HTML file to PDF with headless Chrome; exit loudly if no PDF comes out."""
+    out = pathlib.Path(out)
+    out.unlink(missing_ok=True)
+    r = subprocess.run([chrome(), "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--print-to-pdf={out.resolve()}", pathlib.Path(html_path).resolve().as_uri()],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    if not out.exists() or out.stat().st_size == 0:
+        sys.exit(f"Chrome did not produce {out} (exit {r.returncode}).\n{(r.stderr or '').strip()[-800:]}")
+
 def render(body_path, out_dir):
     body_path = pathlib.Path(body_path)
     name = body_path.name.replace(".body.html", "").replace(".html", "")
@@ -59,8 +69,7 @@ def render(body_path, out_dir):
     tmp.write_text(html, encoding="utf-8")
     out = pathlib.Path(out_dir) / f"{name}.pdf"
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([chrome(), "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--print-to-pdf={out}", tmp.resolve().as_uri()], capture_output=True, timeout=180)
+    print_pdf(tmp, out)
     print(out)
 
 if __name__ == "__main__":

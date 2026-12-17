@@ -1,0 +1,49 @@
+name: smoke
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils fonts-dejavu-core
+      - run: pip install pypdf
+      - name: Smoke test
+        run: |
+          python skills/pesu-prep/scripts/build_notes.py skills/pesu-prep/assets/example_U1_Notes.body.html skills/pesu-prep/assets/example_U2_Notes.body.html --out _smoke/notes
+          python skills/pesu-prep/scripts/inventory.py _smoke/notes --text-dir _smoke/inv --out _smoke/inventory.md
+          python skills/pesu-prep/scripts/build_slides.py tests/smoke_slides.json
+          python tests/make_trim_deck.py
+          python skills/pesu-prep/scripts/build_slides.py tests/trim_slides.json
+          python tests/check_smoke.py --exact
+
+  # The user's real setup: Windows PowerShell 5.1, cp1252 console.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: choco install poppler -y --no-progress
+      - run: pip install pypdf
+      - name: Smoke test
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Run { & python @args; if ($LASTEXITCODE -ne 0) { throw "python $args failed ($LASTEXITCODE)" } }
+          Run skills/pesu-prep/scripts/build_notes.py skills/pesu-prep/assets/example_U1_Notes.body.html skills/pesu-prep/assets/example_U2_Notes.body.html --out _smoke/notes
+          Run skills/pesu-prep/scripts/inventory.py _smoke/notes --text-dir _smoke/inv --out _smoke/inventory.md
+          Run skills/pesu-prep/scripts/build_slides.py tests/smoke_slides.json
+          Run tests/make_trim_deck.py
+          Run skills/pesu-prep/scripts/build_slides.py tests/trim_slides.json
+          Run tests/check_smoke.py

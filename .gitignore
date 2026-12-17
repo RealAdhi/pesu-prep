@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.full.html
+inventory_text/
+.DS_Store
+Thumbs.db
+# never commit course material or outputs
+*.pdf
+*.pptx
+*.docx
+FINAL/
+_raw/

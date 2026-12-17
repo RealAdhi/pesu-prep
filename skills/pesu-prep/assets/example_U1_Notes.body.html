@@ -1,0 +1,262 @@
+<h1>Unit 1 — Introduction &amp; Enhancement in the Spatial Domain</h1>
+<div class="sub">Image Processing (UE24CS343AB1) · Built from the Unit 1 slides, the Unit 1 numericals deck and the Aug–Dec 2026 Unit 1 question bank · Every QB numerical type is solved below.</div>
+<div class="toc">1. What DIP is &amp; fundamental steps<br>2. Visual perception<br>3. Image formation &amp; representation<br>4. Interpolation<br>5. Sampling, quantization, storage<br>6. Pixel relationships, adjacency, distance<br>7. Linear vs non-linear operators<br>8. Intensity transformations<br>9. Histogram processing (HE, matching, CLAHE)<br>10. Arithmetic &amp; logical operations<br>11. Spatial filtering &amp; smoothing<br>12. Sharpening (Laplacian, gradient, unsharp)<br>13. Combining enhancements &amp; design questions<br>14. Rapid-fire numericals</div>
+
+<h2>1. Digital Image Processing — basics</h2>
+<p>An image is a 2-D function <b>f(x, y)</b>; the amplitude at (x, y) is the <b>intensity / gray level</b>. When x, y and f are all finite and discrete, it is a <b>digital image</b>, made of <b>pixels</b> (picture elements). DIP = processing digital images by computer; it covers the whole EM spectrum (gamma, X-ray, UV, visible, IR, microwave, radio) plus ultrasound, electron microscopy and synthetic images.</p>
+<table><tr><th>Level</th><th>Input → Output</th><th>Examples</th></tr>
+<tr><td>Low-level</td><td>image → image</td><td>noise reduction, contrast enhancement, sharpening</td></tr>
+<tr><td>Mid-level</td><td>image → attributes</td><td>segmentation, edges, contours, object description, classification</td></tr>
+<tr><td>High-level</td><td>attributes → understanding</td><td>"making sense" of recognised objects (cognitive vision)</td></tr></table>
+<h3>Fundamental steps of DIP</h3>
+<ol>
+<li><b>Image acquisition</b> – capture with a sensor; may include scaling/pre-processing.</li>
+<li><b>Image enhancement</b> – make the image more suitable for a specific application (subjective).</li>
+<li><b>Image restoration</b> – undo degradation using a mathematical/probabilistic model (objective).</li>
+<li><b>Color image processing</b> – color models, processing in color spaces.</li>
+<li><b>Wavelets &amp; multiresolution</b> – representing images at several resolutions.</li>
+<li><b>Compression</b> – reduce storage / bandwidth.</li>
+<li><b>Morphological processing</b> – tools to extract shape components.</li>
+<li><b>Segmentation</b> – partition image into constituent parts/objects (most difficult step; rugged segmentation → success).</li>
+<li><b>Representation &amp; description</b> – boundary vs region representation; description = feature extraction.</li>
+<li><b>Recognition</b> – assign a label to an object based on its descriptors.</li>
+</ol>
+<p>A <b>knowledge base</b> guides and interacts with all modules. Modern AI pipelines still need IP: preprocessing (resize, normalize, denoise), data augmentation, ISP in smartphone cameras (demosaicing, HDR, denoise, sharpening), and interpretability.</p>
+<div class="ex"><b class="t">QB-type (Q61): Document recognition pipeline.</b> Acquisition (scanner/camera) → preprocessing (median filter for specks, contrast stretch / illumination correction) → segmentation (threshold text vs background, then connected components to isolate characters) → representation (boundary or region; features like chain code, moments) → recognition (classifier assigns character label). Knowledge base = font/language priors.</div>
+
+<h2>2. Elements of Visual Perception</h2>
+<ul>
+<li><b>Eye:</b> ~20 mm diameter sphere; three membranes – <b>cornea &amp; sclera</b> (outer), <b>choroid</b> (with ciliary body &amp; iris), <b>retina</b> (inner). Lens focuses light on retina; lens is flattened by ciliary muscles for distant objects.</li>
+<li><b>Cones:</b> 6–7 million, concentrated in the <b>fovea</b>, sensitive to colour, <b>photopic / bright-light</b> vision, high detail (each cone has its own nerve end).</li>
+<li><b>Rods:</b> 75–150 million, spread over retina, several rods share one nerve → low detail, <b>scotopic / dim-light</b> vision, no colour.</li>
+<li><b>Blind spot:</b> where the optic nerve leaves – no receptors.</li>
+<li><b>Brightness adaptation:</b> range of light the HVS can adapt to is huge (~10<sup>10</sup>), but at any moment it handles only a small range around the current <b>brightness adaptation level</b>. Subjective brightness is a <b>logarithmic</b> function of light intensity.</li>
+<li><b>Brightness discrimination – Weber ratio</b> ΔI<sub>c</sub>/I: small ratio = good discrimination. Poor at low illumination (rods), better at high (cones).</li>
+<li><b>Mach bands:</b> perceived brightness overshoots/undershoots near boundaries of constant-intensity stripes (scalloped appearance) – perceived brightness is not just intensity.</li>
+<li><b>Simultaneous contrast:</b> a region's perceived brightness depends on its background (same gray square looks darker on a bright background).</li>
+<li><b>Optical illusions:</b> the eye fills in non-existing info or wrongly perceives geometry.</li>
+</ul>
+
+<h2>3. Image Formation &amp; Representation</h2>
+<div class="f">f(x, y) = i(x, y) · r(x, y), &nbsp; 0 &lt; i(x,y) &lt; ∞ (illumination), &nbsp; 0 &lt; r(x,y) &lt; 1 (reflectance: 0 = total absorption, 1 = total reflection)</div>
+<p>Illumination is set by the source, reflectance by the object. For transmissive imaging (X-ray) r is replaced by transmissivity. Gray level l lies in [L<sub>min</sub>, L<sub>max</sub>], shifted to [0, L−1] in practice (0 = black, L−1 = white).</p>
+<p>An M×N image: x = 0…M−1 (rows), y = 0…N−1 (columns); origin at top-left. Intensity levels L = 2<sup>k</sup>.</p>
+<p><b>Linear indexing</b> (column scan, Gonzalez convention): α = M·y + x; inverse: x = α mod M, y = (α − x)/M. <b>Coordinate indexing</b> uses (x, y) directly.</p>
+<p><b>Image acquisition</b>: single sensor (with motion), sensor strips (line scan, flatbed, CT ring), sensor arrays (CCD/CMOS cameras).</p>
+
+<h2>4. Interpolation (resizing, rotation, upsampling)</h2>
+<table><tr><th>Method</th><th>Neighbours used</th><th>Notes</th></tr>
+<tr><td>Zero-order hold / pixel replication</td><td>insert zeros then copy</td><td>blocky; integer zoom only</td></tr>
+<tr><td>Nearest neighbour</td><td>1</td><td>fast, blocky, jagged edges</td></tr>
+<tr><td>Bilinear (first-order)</td><td>4</td><td>v(x,y) = ax + by + cxy + d; smoother, slight blur</td></tr>
+<tr><td>Bicubic</td><td>16</td><td>v(x,y) = ΣΣ a<sub>ij</sub>x<sup>i</sup>y<sup>j</sup> (i,j = 0..3); best detail, standard in Photoshop</td></tr></table>
+<div class="ex"><b class="t">Numerical (zero-order hold).</b> F = [2 1; 1 3]. Insert zeros: [2 0 1 0; 0 0 0 0; 1 0 3 0; 0 0 0 0]. Replicate each pixel into the zeros →
+<table class="m"><tr><td>2</td><td>2</td><td>1</td><td>1</td></tr><tr><td>2</td><td>2</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>3</td><td>3</td></tr><tr><td>1</td><td>1</td><td>3</td><td>3</td></tr></table></div>
+
+<h2>5. Sampling, Quantization &amp; Storage</h2>
+<ul><li><b>Sampling</b> = digitising the coordinates (spatial resolution). <b>Quantization</b> = digitising the amplitude (intensity resolution).</li>
+<li><b>Spatial resolution</b> = smallest discernible detail (line pairs per unit distance, dpi). Too few samples → loss of detail, <b>checkerboard</b> effect, aliasing.</li>
+<li><b>Intensity resolution</b> = smallest discernible change in intensity; usually 8 bits. Too few levels → <b>false contouring</b> (visible ridges in smooth areas).</li>
+<li><b>Nyquist:</b> sample at more than twice the highest frequency, else <b>aliasing</b> (high frequencies masquerade as low; jaggies, Moiré patterns). Fix: blur (low-pass) before downsampling.</li>
+<li><b>Isopreference curves</b> (Huang): images with more detail need fewer intensity levels for the same perceived quality – curves become more vertical as detail increases.</li></ul>
+<div class="f">L = 2<sup>k</sup> &nbsp;&nbsp; k = ⌈log<sub>2</sub>L⌉ &nbsp;&nbsp; Storage b = M × N × k bits &nbsp;(÷8 → bytes, ÷1024 → KB, ÷1024² → MB)</div>
+<div class="warn">Spatial vs intensity resolution are independent: increasing pixels does not add gray levels and vice versa (Q73, Q76, Q109). A 4-bit system has step 16 on an 8-bit scale, so two tissues differing by 1 gray level will usually fall in the same bin and be lost.</div>
+<div class="ex"><b class="t">Storage set (QB Q1, Q2, Q16, Q28, Q30, Q44, Q58, Q101 …)</b>
+<ul>
+<li>512×512, 8-bit = 2,097,152 bits = 262,144 B = <b>256 KB</b>; at 4-bit = <b>128 KB</b>; reduction <b>50%</b>.</li>
+<li>2048×1536 sensor, 256 levels: pixels = <b>3,145,728</b>; bits = 3,145,728×8 = <b>25,165,824 bits</b> (= 3 MB).</li>
+<li>4096×4096×10 bit = 167,772,160 bits = <b>20 MB</b>; 1024×1024×10 = <b>1.25 MB</b>; reduction <b>93.75%</b> (factor 16).</li>
+<li>800×600×24 = 11,520,000 bits = <b>1,440,000 bytes</b>.</li>
+<li>640×480×8 bit per frame = 307,200 B; ×60 s = 18,432,000 B = <b>17.58 MB</b> (1 MB = 1024² B).</li>
+<li>CT: 2048²×12 bit = 6,291,456 B per image; ×100 = 629,145,600 B = <b>0.586 GB</b>.</li>
+<li>512×512×6 bit = 1,572,864 bits = 196,608 B = <b>192 KB</b>; levels = 2<sup>6</sup> = <b>64</b>.</li>
+<li>1024×512 with 128 levels → k = 7: 3,670,016 bits = <b>458,752 B = 448 KB</b>.</li>
+<li>1024×1024×8 → binary (1 bit): 1 MB → 128 KB, reduction <b>87.5%</b>.</li>
+<li>512²×8 → 256²×4: factor (1/4)·(1/2) = <b>1/8</b>.  1000²×8 → 500²×6: 8,000,000 → 1,500,000 bits, reduction <b>81.25%</b>.</li>
+<li>4096²×12 bit = <b>24 MB</b> vs 2048²×16 bit = <b>8 MB</b> (more bits can't restore lost spatial detail).</li>
+<li>Sensor size: 1024×768 at 5 µm pitch → 5.12 mm × 3.84 mm.</li>
+<li>Bit depth: 64 levels → 6 bits (256 needs 2 more); 16 → 4 bits, 1024 → 10 bits; 12 bits → 4096 levels, 8 bits → 256 levels = 93.75% fewer levels; 8→10 bits = +300% levels; 5→7 bits = +300%; 1024→256 levels = 75% fewer.</li>
+<li>Downsample 1024² by 2 each way → 512×512, pixels reduced <b>75%</b>. 1000×800 → 500×400 also 75%. 256²→512²: 4× samples.</li>
+</ul></div>
+
+<h2>6. Relationships between Pixels</h2>
+<h3>Neighbours of p = (x, y)</h3>
+<ul><li><b>N<sub>4</sub>(p)</b>: (x±1, y), (x, y±1) – horizontal/vertical.</li>
+<li><b>N<sub>D</sub>(p)</b>: (x±1, y±1) – the 4 diagonals.</li>
+<li><b>N<sub>8</sub>(p)</b> = N<sub>4</sub> ∪ N<sub>D</sub>. Some neighbours fall outside the image at borders.</li></ul>
+<h3>Adjacency (V = set of intensity values considered)</h3>
+<ul><li><b>4-adjacent:</b> p, q ∈ V and q ∈ N<sub>4</sub>(p).</li>
+<li><b>8-adjacent:</b> p, q ∈ V and q ∈ N<sub>8</sub>(p).</li>
+<li><b>m-adjacent (mixed):</b> p, q ∈ V and (i) q ∈ N<sub>4</sub>(p), <b>or</b> (ii) q ∈ N<sub>D</sub>(p) <b>and</b> N<sub>4</sub>(p) ∩ N<sub>4</sub>(q) has no pixels from V. Removes the multiple-path ambiguity of 8-adjacency.</li></ul>
+<p><b>Path</b> from p to q: sequence of distinct pixels, consecutive ones adjacent; length = number of steps (pixels − 1). Type of adjacency → 4-, 8-, m-path. <b>Shortest m-path ≥ shortest 8-path</b>; a 4-path may not exist at all.</p>
+<p><b>Connected:</b> p, q connected in S if a path lies entirely in S. <b>Connected component</b> = all pixels connected to p in S; if S has one component it is a <b>connected set</b>. A <b>region</b> = connected set. Two regions are <b>adjacent</b> if their union is connected (use 4- or 8-adjacency; specify which), else <b>disjoint</b>. Union of regions = <b>foreground</b>, complement = <b>background</b>.</p>
+<p><b>Boundary (border/contour)</b> of R = pixels of R with at least one neighbour in R<sup>c</sup> (8-connectivity normally). <b>Inner border</b> lies in the region, <b>outer border</b> in the background (closed path). <b>Edge</b> is local (derivative above threshold); boundary is global; in binary images they coincide.</p>
+<h3>Distance measures, p = (x, y), q = (s, t)</h3>
+<div class="f">D<sub>e</sub> = √[(x−s)² + (y−t)²] (disk) &nbsp;|&nbsp; D<sub>4</sub> = |x−s| + |y−t| (city-block, diamond) &nbsp;|&nbsp; D<sub>8</sub> = max(|x−s|, |y−t|) (chessboard, square)</div>
+<p>Metric properties: D ≥ 0 (= 0 iff p = q), symmetric, triangle inequality. D<sub>4</sub> and D<sub>8</sub> do not depend on pixel values; D<sub>m</sub> (length of shortest m-path) does.</p>
+<div class="two">
+<p>D<sub>4</sub> ≤ 2 contours:</p>
+<table class="m"><tr><td></td><td></td><td>2</td><td></td><td></td></tr><tr><td></td><td>2</td><td>1</td><td>2</td><td></td></tr><tr><td>2</td><td>1</td><td>0</td><td>1</td><td>2</td></tr><tr><td></td><td>2</td><td>1</td><td>2</td><td></td></tr><tr><td></td><td></td><td>2</td><td></td><td></td></tr></table>
+<p>D<sub>8</sub> ≤ 2 contours:</p>
+<table class="m"><tr><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td></tr><tr><td>2</td><td>1</td><td>1</td><td>1</td><td>2</td></tr><tr><td>2</td><td>1</td><td>0</td><td>1</td><td>2</td></tr><tr><td>2</td><td>1</td><td>1</td><td>1</td><td>2</td></tr><tr><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td></tr></table>
+</div>
+<div class="ex"><b class="t">Example:</b> p = (2, 3), q = (5, 7): D<sub>e</sub> = √(9+16) = 5; D<sub>4</sub> = 3 + 4 = 7; D<sub>8</sub> = max(3, 4) = 4.</div>
+<div class="ex"><b class="t">How to solve a shortest-path question.</b> Mark every pixel whose value ∈ V. Start from p and move only to allowed neighbours (4: up/down/left/right; 8: also diagonals; m: diagonal allowed only if the two shared 4-neighbours are both NOT in V). Count steps. Slide answers: V = {1,2} example → no 4-path, shortest 8-path = 4, shortest m-path = 5. V = {1,5,7} example → 4-path 7, 8-path 5, m-path 7.</div>
+<div class="ex"><b class="t">Connected components (8-connectivity), 7×7 image from the numericals deck.</b> Scan row by row; each unvisited 1 starts a new component; grow it through all 8-neighbours. Result: C1 = {(1,3),(2,2),(2,3),(3,1),(3,3)} size 5; C2 = {(2,6),(3,5),(3,6),(4,6)} size 4; C3 = {(5,2),(5,3),(6,2)} size 3; C4 = {(6,5),(6,6),(7,6)} size 3 → <b>4 components</b>. (Under 4-connectivity, (3,1) and (1,3) would split off – more components.)</div>
+
+<h2>7. Linear vs Non-linear Operations</h2>
+<div class="f">H is linear ⇔ H[a f<sub>1</sub> + b f<sub>2</sub>] = a H[f<sub>1</sub>] + b H[f<sub>2</sub>] &nbsp; (additivity + homogeneity)</div>
+<ul><li>Linear: sum, average/box filter, Gaussian, convolution, Laplacian, DFT.</li>
+<li>Non-linear: max, min, median, thresholding, morphological operations, histogram equalization.</li></ul>
+<div class="ex"><b class="t">Proof max is non-linear.</b> f<sub>1</sub> = [0 2; 2 3], f<sub>2</sub> = [6 5; 4 7], a = 1, b = −1. LHS: max(f<sub>1</sub> − f<sub>2</sub>) = max([−6 −3; −2 −4]) = −2. RHS: max(f<sub>1</sub>) − max(f<sub>2</sub>) = 3 − 7 = −4. LHS ≠ RHS → non-linear. Median is non-linear for the same reason (median of a sum ≠ sum of medians).</div>
+
+<h2>8. Intensity (Point) Transformations: s = T(r)</h2>
+<p>Spatial-domain processing: g(x,y) = T[f(x,y)] over a neighbourhood. If the neighbourhood is 1×1 it is a <b>point / intensity transformation</b>.</p>
+<table><tr><th>Transform</th><th>Formula</th><th>Use</th></tr>
+<tr><td>Negative</td><td>s = L − 1 − r</td><td>white/gray detail in dark regions (mammograms); bright object ↔ dark</td></tr>
+<tr><td>Log</td><td>s = c·log(1 + r)</td><td>expands dark values, compresses bright; display of Fourier spectrum (huge dynamic range)</td></tr>
+<tr><td>Inverse log</td><td>s = c·(e<sup>r</sup> − 1) style</td><td>opposite of log</td></tr>
+<tr><td>Power-law (gamma)</td><td>s = c·r<sup>γ</sup></td><td>γ &lt; 1 brightens dark images (like log); γ &gt; 1 darkens / fixes washed-out images; gamma correction for displays (CRT γ ≈ 2.5 → pre-correct with 1/2.5)</td></tr>
+<tr><td>Contrast stretching</td><td>piecewise linear through (r<sub>1</sub>, s<sub>1</sub>), (r<sub>2</sub>, s<sub>2</sub>)</td><td>expand a narrow range; r<sub>1</sub>=r<sub>2</sub>, s<sub>1</sub>=0, s<sub>2</sub>=L−1 → thresholding; r<sub>1</sub>=r<sub>min</sub>, s<sub>1</sub>=0, r<sub>2</sub>=r<sub>max</sub>, s<sub>2</sub>=L−1 → full-range stretch</td></tr>
+<tr><td>Gray-level (intensity-level) slicing</td><td>(a) band → high, others → low (binary) ; (b) band → high, others unchanged</td><td>highlight a range (lesions, defects, flaws in X-ray)</td></tr>
+<tr><td>Thresholding</td><td>s = L−1 if r &gt; T else 0</td><td>binarise</td></tr>
+<tr><td>Bit-plane slicing</td><td>split 8-bit pixel into planes 0 (LSB) … 7 (MSB)</td><td>significance analysis, compression</td></tr></table>
+<div class="f">Linear stretch from [a, b] to [0, L−1]: &nbsp; s = (r − a) · (L − 1)/(b − a)</div>
+<div class="tip">Contrast stretching = you control input→output ranges directly. Histogram equalization = automatic, driven by the CDF (Q52). For a bimodal dark-water / bright-cloud satellite image, stretching barely helps (range already full), HE spreads the populated parts.</div>
+<div class="ex"><b class="t">Worked (L = 256).</b>
+<ul><li>Negative: 80→175, 120→135, 180→75; 200→55; 50→205; 0, 64, 128, 192, 255 → 255, 191, 127, 63, 0.</li>
+<li>Log (ln), c = 20, r = 64: 20·ln 65 = 20 × 4.174 = 83.5 → <b>83</b>.</li>
+<li>Log (ln), c = 50: r = 0 → 0; r = 9 → 50 ln 10 = <b>115</b>; r = 99 → 50 ln 100 = <b>230</b>.</li>
+<li>Log (log<sub>10</sub>), c = 10, r = 100: 10·log<sub>10</sub>101 = <b>20</b>.</li>
+<li>Gamma 0.5, r = 64 (normalised): (64/255)<sup>0.5</sup> = 0.501 → ×255 = <b>128</b> (brightens).</li>
+<li>Gamma 2, r = 64: (64/255)² = 0.063 → ×255 = <b>16</b> (darkens).</li>
+<li>s = r<sup>0.5</sup> for r = 0, 0.25, 1 → 0, 0.5, 1. &nbsp; s = 2r + 10 for r = 0, 20, 50, 100 → 10, 50, 110, 210.</li>
+<li>Stretch 50→0, 200→255: r = 50 → 0, r = 125 → 75·255/150 = <b>127.5 ≈ 128</b>, r = 200 → 255.</li>
+<li>Threshold T = 100 (≤T → 0, else 255): 80→0, 100→0, 101→255, 200→255.</li>
+<li>Gray-level slicing for lesion 120–150: s = 255 if 120 ≤ r ≤ 150, else 0 (or else r, to keep background).</li>
+<li>Document with dark background (20–60) and bright text (180–230): T anywhere in the gap, e.g. T = 120: g = 1 if f &gt; 120 else 0.</li></ul></div>
+<div class="tip"><b>Which transform for a dark image (QB Q12, Q22, Q57):</b> details near 0 → log or gamma &lt; 1 (expands low intensities). Narrow mid-range histogram (X-ray 40–110) → contrast stretching mapping 40→0, 110→255. Washed-out → γ &gt; 1. Mapping [0,255] → [30,220] <i>reduces</i> dynamic range and contrast.</div>
+<h3>Bit-plane slicing</h3>
+<p>An 8-bit pixel = b<sub>7</sub>…b<sub>0</sub>. Higher planes (7, 6, 5, 4) carry most visually significant data (MSB plane ≈ threshold at 128); lower planes look like noise/fine detail. Each plane of an M×N image has M×N bits (5×5 image → 25 pixels per plane). Reconstruct with the top n planes: multiply plane k by 2<sup>k</sup> and add.</p>
+<div class="ex"><b class="t">173</b> = 128+32+8+4+1 = <b>10101101</b> → b<sub>7</sub>…b<sub>0</sub> = 1,0,1,0,1,1,0,1. &nbsp; <b>200</b> = 128+64+8 = <b>11001000</b> (set bits 7, 6, 3). Setting MSB = 0 subtracts 128 (darkens strongly); setting LSB = 0 changes value by at most 1 (invisible).</div>
+
+<h2>9. Histogram Processing</h2>
+<p>h(r<sub>k</sub>) = n<sub>k</sub>; normalised p(r<sub>k</sub>) = n<sub>k</sub>/MN (a PDF; sums to 1). Dark image → histogram on the left; bright → right; low contrast → narrow; high contrast → wide &amp; uniform-ish.</p>
+<h3>Histogram Equalization (HE)</h3>
+<div class="f">s<sub>k</sub> = T(r<sub>k</sub>) = (L − 1) · Σ<sub>j=0..k</sub> p<sub>r</sub>(r<sub>j</sub>) &nbsp;→ round to nearest integer</div>
+<p><b>Algorithm:</b> (1) count n<sub>k</sub>; (2) PDF = n<sub>k</sub>/N; (3) CDF (running sum); (4) multiply by L − 1; (5) round; (6) map every r<sub>k</sub> to s<sub>k</sub> and merge counts → new histogram. T is monotonically increasing and in [0, L−1]. Discrete HE gives only an approximately flat histogram.</p>
+<p><b>Advantages:</b> automatic, no parameters, good for low-contrast/dark images. <b>Disadvantages:</b> global (ignores local detail), can over-enhance and <b>amplify noise</b> in flat regions, may shift mean brightness, not ideal when histogram has huge peaks (e.g., large dark background) – that's where matching / local HE / CLAHE help. If the histogram is already uniform (25, 25, 25, 25) HE changes nothing.</p>
+<div class="ex"><b class="t">Example (slides): 4×4, 3-bit (L = 8).</b> Image counts: level 2 → 6, 3 → 5, 4 → 4, 5 → 1.
+<table><tr><th>r</th><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><th>n</th><td>6</td><td>5</td><td>4</td><td>1</td></tr><tr><th>CDF</th><td>6/16</td><td>11/16</td><td>15/16</td><td>16/16</td></tr><tr><th>7×CDF</th><td>2.63</td><td>4.81</td><td>6.56</td><td>7</td></tr><tr><th>s</th><td><b>3</b></td><td><b>5</b></td><td><b>7</b></td><td><b>7</b></td></tr></table>
+Mapping 2→3, 3→5, 4→7, 5→7.</div>
+<div class="ex"><b class="t">Example (100 pixels, 8 levels).</b> n = 20, 5, 25, 10, 15, 5, 10, 10 → CDF 0.2, 0.25, 0.5, 0.6, 0.75, 0.8, 0.9, 1.0 → ×7 = 1.4, 1.75, 3.5, 4.2, 5.25, 5.6, 6.3, 7 → s = <b>1, 2, 4, 4, 5, 6, 6, 7</b>.</div>
+<div class="ex"><b class="t">QB with 4 levels (L − 1 = 3).</b>
+<ul><li>n = 2, 6, 8, 0 (N = 16): CDF 0.125, 0.5, 1, 1 → ×3 = 0.375, 1.5, 3, 3 → <b>0, 2, 3, 3</b>.</li>
+<li>n = 4, 4, 8, 0: CDF 0.25, 0.5, 1, 1 → 0.75, 1.5, 3, 3 → <b>1, 2, 3, 3</b>.</li>
+<li>n = 4, 8, 4, 0: p = 0.25, 0.5, 0.25, 0; CDF = 0.25, 0.75, 1, 1.</li>
+<li>n = 10, 20, 30, 40: CDF = 0.1, 0.3, 0.6, 1.0. &nbsp; n = 5, 10, 15, 20: N = 50, p = 0.1, 0.2, 0.3, 0.4.</li>
+<li>200, 300, 400, 100 (N = 1000): p = 0.2, 0.3, 0.4, 0.1; CDF = 0.2, 0.5, 0.9, 1.0.</li></ul></div>
+<h3>Histogram Matching (Specification)</h3>
+<p>Produce an image with a <b>specified</b> histogram p<sub>z</sub>(z) instead of a flat one.</p>
+<ol><li>Equalize the input: s<sub>k</sub> = T(r<sub>k</sub>) = (L−1)Σp<sub>r</sub>.</li>
+<li>Equalize the target: G(z<sub>q</sub>) = (L−1)Σp<sub>z</sub>.</li>
+<li>For each s<sub>k</sub>, find z<sub>q</sub> such that G(z<sub>q</sub>) is closest to s<sub>k</sub> (slides: the same value, or the next value just greater) → z = G<sup>−1</sup>(s).</li>
+<li>Compose the map r → s → z and rebuild the histogram.</li></ol>
+<div class="ex"><b class="t">Slides example 2.</b> Input n = 20,5,25,10,15,5,10,10 → s = 1,2,4,4,5,6,6,7. Target n = 5,10,15,20,20,15,10,5 → CDF 0.05,0.15,0.3,0.5,0.7,0.85,0.95,1 → G = 0,1,2,4,5,6,7,7 (rounded ×7: 0.35, 1.05, 2.1, 3.5→4, 4.9, 5.95, 6.65, 7). Inverse: s=1 → z=1; s=2 → z=2; s=4 → z=3; s=5 → z=4; s=6 → z=5; s=7 → z=6. Final map r 0..7 → z = <b>1, 2, 3, 3, 4, 5, 5, 6</b>; output histogram z1:20, z2:5, z3:35, z4:15, z5:15, z6:10.</div>
+<h3>Local HE and CLAHE</h3>
+<ul><li><b>Local HE:</b> define a neighbourhood, move it pixel by pixel, equalize using the local histogram, map only the centre pixel. Reveals detail in small areas hidden by global HE. Expensive; can amplify noise.</li>
+<li><b>CLAHE</b> (Contrast-Limited Adaptive HE): divide into tiles, clip each tile's histogram at a clip limit and redistribute the excess, equalize per tile, then <b>bilinearly interpolate</b> between tiles to avoid block boundaries. Limits noise amplification. Widely used for medical / low-light images.</li>
+<li>Histogram statistics: local mean m and local variance σ² can drive enhancement (e.g., enhance pixels where local mean is dark and local σ is low).</li></ul>
+
+<h2>10. Arithmetic &amp; Logical Operations</h2>
+<table><tr><th>Operation</th><th>Use</th></tr>
+<tr><td>Addition / averaging</td><td>noise reduction by averaging K noisy frames: variance drops by 1/K (astronomy)</td></tr>
+<tr><td>Subtraction</td><td>change detection, <b>digital subtraction angiography</b> (mask before contrast injection subtracted from live image), tumour change before/after treatment, background removal. Needs <b>accurate registration</b> or misalignment creates false differences.</td></tr>
+<tr><td>Multiplication</td><td>masking/ROI (multiply by 0/1 mask), shading correction (g = f × h → divide by h)</td></tr>
+<tr><td>Division</td><td>shading correction, ratio images</td></tr></table>
+<p><b>Range problem:</b> results can be negative or exceed 255. <b>Clipping:</b> values &lt; 0 → 0, &gt; 255 → 255. <b>Scaling:</b> f<sub>m</sub> = f − min(f); f<sub>s</sub> = K · f<sub>m</sub>/max(f<sub>m</sub>) with K = 255 — keeps relative differences.</p>
+<p><b>Set &amp; logical ops (binary, 1 = foreground):</b> NOT (complement), AND (intersection), OR (union), XOR (difference both ways), A − B = A AND NOT B. On grayscale: complement = (L−1) − f, union = element-wise max, intersection = element-wise min.</p>
+<table><tr><th>A</th><th>B</th><th>AND</th><th>OR</th><th>XOR</th></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr></table>
+<div class="ex"><b class="t">QB numericals.</b>
+<ul><li>A = 120 px, B = 90 px, overlap 30 → AND = <b>30</b>, OR = 120 + 90 − 30 = <b>180</b>.</li>
+<li>A = 150, B = 120, overlap 80 → OR = <b>190</b> (union: all pixels in either region).</li>
+<li>A = 100, B = 150, overlap 50 → AND = <b>50</b>, OR = <b>200</b>.</li>
+<li>A = [1 0 1; 0 1 0; 1 1 0], B = [1 1 0; 0 1 1; 1 0 0] → A AND B = <b>[1 0 0; 0 1 0; 1 0 0]</b> (A OR B = [1 1 1; 0 1 1; 1 1 0]; A XOR B = [0 1 1; 0 0 1; 0 1 0]).</li>
+<li>Vessels inside ROI / moving objects in restricted zone / object within valid mask → <b>AND</b>. Combining detections from two sensors → <b>OR</b>. Where inspected part differs from reference → <b>XOR</b>.</li>
+<li>Add 20 to [20 30 40; 50 60 70; 80 90 100] → [40 50 60; 70 80 90; 100 110 120]. Subtract 20 → [0 10 20; 30 40 50; 60 70 80].</li>
+<li>Multiply [1 2 3; 4 5 6; 7 8 9] by 3, clip to 0–9 → [3 6 9; 9 9 9; 9 9 9].</li></ul></div>
+
+<h2>11. Spatial Filtering &amp; Smoothing</h2>
+<p>A spatial filter = neighbourhood + predefined operation. Linear filtering = sum of products of kernel w and the image under it:</p>
+<div class="f">Correlation: g(x,y) = Σ<sub>s</sub>Σ<sub>t</sub> w(s,t) f(x+s, y+t) &nbsp;&nbsp;|&nbsp;&nbsp; Convolution: g(x,y) = Σ<sub>s</sub>Σ<sub>t</sub> w(s,t) f(x−s, y−t) (kernel rotated 180°)</div>
+<p>For symmetric kernels they are identical. Correlation with a unit impulse gives the kernel rotated 180°; convolution gives the kernel itself. Kernel m×n odd (m = 2a+1). Output size with no padding shrinks; padding options: <b>zero</b>, <b>replicate</b>, <b>mirror/symmetric</b>. Normalise smoothing kernels so the weights sum to 1 (keeps average brightness).</p>
+<h3>Smoothing (low-pass) filters</h3>
+<ul><li><b>Box / mean filter:</b> 1/9·[1 1 1; 1 1 1; 1 1 1]. Reduces random noise and irrelevant detail, but blurs edges. Bigger kernel → more blur (trade-off: noise vs detail).</li>
+<li><b>Weighted average:</b> 1/16·[1 2 1; 2 4 2; 1 2 1] – centre weighted, less blur.</li>
+<li><b>Gaussian:</b> w(s,t) = K·e<sup>−(s²+t²)/2σ²</sup>; isotropic, separable; kernel size ≈ ⌈6σ⌉ (odd); no ringing. Used for shading correction with a very large σ.</li></ul>
+<h3>Order-statistic (non-linear) filters</h3>
+<ul><li><b>Median:</b> replace centre with the median of the neighbourhood – best for <b>salt-and-pepper (impulse)</b> noise; preserves edges better than the mean because an outlier cannot "pull" the median. For an n×n window, the median is the ((n²+1)/2)-th value (3×3 → 5th, 7×7 → <b>25th</b> of 49).</li>
+<li><b>Max</b> filter (100th percentile): finds brightest points, removes pepper. <b>Min</b> (0th): removes salt.</li></ul>
+<div class="ex"><b class="t">Filter numericals (QB).</b>
+<ul><li>[10 20 30; 20 40 60; 30 60 90] → mean = 360/9 = <b>40</b>; median of sorted {10,20,20,30,30,40,60,60,90} = <b>30</b>; max = 90; min = 10. Centre minus mean = 40 − 40 = <b>0</b>.</li>
+<li>[20 21 22; 21 255 23; 20 22 24] → sorted 20,20,21,21,22,22,23,24,255 → median = <b>22</b>; mean would be 448/9 ≈ 49.8 (smeared spike). Median wins.</li>
+<li>[10 10 10; 10 100 10; 10 10 10] → mean = 180/9 = <b>20</b> (spike spread, still elevated). </li>
+<li>[10 10 10; 10 200 10; 10 10 10] → mean = 280/9 = <b>31.1</b>, median = <b>10</b> (spike removed).</li>
+<li>[5 7 8; 9 10 12; 13 15 20] → median = <b>10</b>. &nbsp; [10 12 14; 16 18 20; 22 24 26] → mean = <b>18</b>.</li>
+<li>Weighted 1/16 [1 2 1; 2 4 2; 1 2 1] on [10 15 18; 21 24 27; 30 33 36]: 10+30+18+42+96+54+30+66+36 = 382 → 382/16 = <b>23.9 ≈ 24</b>.</li>
+<li>Same mask on itself [1 2 1; 2 4 2; 1 2 1]: 1+4+1+4+16+4+1+4+1 = 36 → 36/16 = <b>2.25</b>.</li>
+<li>[12 14 16; 18 20 22; 24 26 28] minus centre 20 → [−8 −6 −4; −2 0 2; 4 6 8], max |diff| = <b>8</b>.</li></ul></div>
+
+<h2>12. Sharpening (High-pass) Filters</h2>
+<p>Sharpening highlights transitions (edges, fine detail) using derivatives — the spatial analogue of differentiation (averaging ≈ integration).</p>
+<div class="f">∂f/∂x = f(x+1) − f(x) &nbsp;&nbsp;&nbsp; ∂²f/∂x² = f(x+1) + f(x−1) − 2f(x)</div>
+<table><tr><th>First derivative</th><th>Second derivative</th></tr>
+<tr><td>zero in flat areas; non-zero along ramps</td><td>zero in flat areas and along constant ramps; non-zero at onset/end of ramps</td></tr>
+<tr><td>produces <b>thick</b> edges</td><td>produces <b>double edge</b> (one pixel thick, separated by zeros); <b>zero-crossing</b> at edge centre</td></tr>
+<tr><td>stronger response to gray-level step</td><td>much stronger response to fine detail, thin lines, isolated points – and noise</td></tr></table>
+<h3>Laplacian</h3>
+<div class="f">∇²f = f(x+1,y) + f(x−1,y) + f(x,y+1) + f(x,y−1) − 4f(x,y) &nbsp;→ kernel [0 1 0; 1 −4 1; 0 1 0]<br>8-neighbour: [1 1 1; 1 −8 1; 1 1 1]. &nbsp; Sharpened: g = f + c·∇²f, c = −1 for negative-centre kernels (+1 for positive-centre ones [0 −1 0; −1 4 −1; 0 −1 0]).</div>
+<p>Laplacian is isotropic (rotation invariant for 90° / 45° increments), linear, and emphasises discontinuities; adding it back to the original restores the background tones while keeping the sharpened detail.</p>
+<div class="ex"><b class="t">QB Laplacian numericals</b> (always say which kernel you used).
+<ul><li>[10 10 10; 10 50 60; 10 60 90], 4-neighbour: neighbours 10 + 60 + 10 + 60 = 140; ∇²f = 140 − 4·50 = <b>−60</b>. Sharpened g = f − ∇²f = 50 + 60 = <b>110</b>. (With the positive-centre kernel the response is +60 and "adding the response" gives the same 110.)</li>
+<li>[4 4 4; 4 20 4; 4 4 4], 4-neighbour: 16 − 80 = <b>−64</b> (magnitude 64; positive-centre kernel → +64).</li>
+<li>[5 5 5; 5 20 5; 5 5 5], 8-neighbour: 40 − 160 = −120 → positive-centre response <b>120</b>, sharpened <b>140</b>.</li>
+<li>[10 20 30; 20 40 60; 30 60 90] (numericals deck): 4-nbr Laplacian = 20+20+60+60 − 160 = <b>0</b> (centre lies on a linear ramp). Sobel g<sub>x</sub> (rows: bottom − top) = (30+120+90) − (10+40+30) = <b>160</b>; g<sub>y</sub> = (30+120+90) − (10+40+30) = <b>160</b>; |∇f| ≈ |g<sub>x</sub>| + |g<sub>y</sub>| = 320 (√ = 226). Prewitt g<sub>x</sub> = (30+60+90) − (10+20+30) = <b>120</b>, g<sub>y</sub> = 120.</li></ul></div>
+<h3>Gradient (first derivative) – edge enhancement</h3>
+<div class="f">∇f = [g<sub>x</sub>, g<sub>y</sub>], &nbsp; M(x,y) = √(g<sub>x</sub>² + g<sub>y</sub>²) ≈ |g<sub>x</sub>| + |g<sub>y</sub>|, &nbsp; direction α = tan<sup>−1</sup>(g<sub>y</sub>/g<sub>x</sub>)</div>
+<table><tr><th>Operator</th><th>g<sub>x</sub></th><th>g<sub>y</sub></th><th>Note</th></tr>
+<tr><td>Roberts (2×2)</td><td>[−1 0; 0 1]</td><td>[0 −1; 1 0]</td><td>diagonal differences, noise-sensitive</td></tr>
+<tr><td>Prewitt</td><td>[−1 −1 −1; 0 0 0; 1 1 1]</td><td>[−1 0 1; −1 0 1; −1 0 1]</td><td>simple</td></tr>
+<tr><td>Sobel</td><td>[−1 −2 −1; 0 0 0; 1 2 1]</td><td>[−1 0 1; −2 0 2; −1 0 1]</td><td>centre weight 2 → built-in smoothing, better noise suppression</td></tr></table>
+<p>Kernel coefficients of derivative filters sum to <b>0</b> (zero response in flat areas); smoothing kernels sum to 1.</p>
+<h3>Unsharp masking &amp; high-boost</h3>
+<div class="f">g<sub>mask</sub> = f − f̄ (f̄ = blurred) &nbsp;&nbsp; g = f + k·g<sub>mask</sub> &nbsp;&nbsp; k = 1 → unsharp masking; k &gt; 1 → high-boost; k &lt; 1 de-emphasises</div>
+<p>Excessive sharpening amplifies noise, creates halos/overshoot and false edges (Q66). Smooth first (or use moderate k) when noise is present.</p>
+<p><b>Low/high/band filters from lowpass kernels:</b> HP = δ − LP (impulse minus lowpass), band-reject = LP<sub>1</sub> + HP<sub>2</sub>, band-pass = δ − band-reject.</p>
+
+<h2>13. Combining Spatial Enhancements &amp; Design Answers</h2>
+<p><b>Slides example (whole-body bone scan):</b> (a) original → (b) Laplacian → (c) a + b (sharpened, but noisy) → (d) Sobel gradient of a → (e) gradient smoothed with 5×5 box → (f) product of c and e (mask: strong edges kept, noise in flat areas suppressed) → (g) a + f → (h) power-law (γ &lt; 1) to widen dynamic range. Lesson: Laplacian is great for fine detail but noisy; the smoothed gradient is a good mask; finish with an intensity transform.</p>
+<div class="ex"><b class="t">Template for "design a pipeline" (Q9, Q38, Q83, Q106, Q118, Q120).</b>
+<ol><li><b>Noise first:</b> median filter for impulse noise (keeps edges) / Gaussian for random noise. <i>Side effect:</i> slight blur of fine detail.</li>
+<li><b>Illumination correction:</b> subtract or divide by a heavily blurred (large Gaussian) version of the image — removes gradual shading. <i>Side effect:</i> can alter global brightness.</li>
+<li><b>Intensity transform:</b> contrast stretching / HE / CLAHE / gamma to spread the useful range. <i>Side effect:</i> HE can amplify residual noise.</li>
+<li><b>Sharpening:</b> Laplacian or unsharp masking with moderate k to emphasise weak edges/scratches. <i>Side effect:</i> halos, false edges, noise boost.</li>
+<li><b>Threshold</b> (gap between object and background histogram modes) → binary; <b>logical ops / median</b> to clean; connected components to count defects.</li></ol>
+Order matters: sharpening before denoising would amplify noise; thresholding before illumination correction gives wrong regions.</div>
+<div class="tip"><b>Thresholding works</b> when the histogram is <b>bimodal</b> with a deep valley (object 20–70 vs background 180–240 → choose T in 70–180). <b>A single global threshold fails</b> when important structures sit at both ends of the range or illumination varies — use histogram-based enhancement, local/adaptive thresholds, or multiple thresholds.</div>
+
+<h2>14. Rapid-fire Numericals (copy the pattern)</h2>
+<table>
+<tr><th>Question</th><th>Answer</th></tr>
+<tr><td>4×4 image, 2 bits</td><td>4 levels; 32 bits</td></tr>
+<tr><td>16×16, 4 levels</td><td>2 bits × 256 = 512 bits</td></tr>
+<tr><td>64 pixels, 16 levels</td><td>4 × 64 = 256 bits</td></tr>
+<tr><td>4×4 binary image</td><td>16 bits = 2 bytes</td></tr>
+<tr><td>256 levels, 65,536 pixels</td><td>524,288 bits (64 KB)</td></tr>
+<tr><td>256×256 at 4 bits</td><td>16 levels; 32,768 bytes</td></tr>
+<tr><td>1024×1024, 8 bit</td><td>1,048,576 px; 1024 KB</td></tr>
+<tr><td>3 bit → 8 bit</td><td>8 levels; storage ×8/3 ≈ 2.67</td></tr>
+<tr><td>10-bit 1920×1080</td><td>1024 values; 20,736,000 bits</td></tr>
+<tr><td>Pixels doubled at same depth</td><td>storage doubles</td></tr>
+<tr><td>800 KB → 200 KB</td><td>CR = 4:1; 75% saved</td></tr>
+</table>

@@ -1,0 +1,11 @@
+{
+  "name": "pesu-prep",
+  "owner": { "name": "RealAdhi" },
+  "plugins": [
+    {
+      "name": "pesu-prep",
+      "source": "./",
+      "description": "Exam-ready notes, trimmed slides, MCQ/FAQ bank and a mock paper for any PES University course (ISA-1, ISA-2, ESA)."
+    }
+  ]
+}

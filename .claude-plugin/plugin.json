@@ -1,0 +1,9 @@
+{
+  "name": "pesu-prep",
+  "version": "1.0.0",
+  "description": "Build exam-ready notes, trimmed slides, an MCQ/FAQ bank and a mock paper for a PES University course (ISA-1, ISA-2 or ESA) from a local folder of mixed material plus PESU Academy downloads. Use when the user says \"pesu prep\", \"/pesu-prep\", or asks to prepare a PES course/exam from a folder.",
+  "author": { "name": "RealAdhi" },
+  "repository": "https://github.com/RealAdhi/pesu-prep",
+  "license": "MIT",
+  "keywords": ["pes-university", "pesu", "exam-prep", "notes", "study"]
+}

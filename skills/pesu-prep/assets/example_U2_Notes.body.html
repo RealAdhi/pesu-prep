@@ -1,0 +1,182 @@
+<h1>Unit 2 — Frequency Domain, Image Transforms &amp; Compression</h1>
+<div class="sub">Built from the Unit 2 slides (DFT, aliasing, LPF/HPF, unsharp/high-boost, homomorphic, DCT/Haar/DWT, compression, Huffman, RLE, bit-plane, block transform, JPEG) + Unit 2 question bank and Q&amp;A. All QB numericals solved and cross-checked.</div>
+<div class="toc">1. Frequency in images &amp; why Fourier<br>2. DFT / IDFT (1-D, 2-D) + properties<br>3. Worked DFT/IDFT numericals<br>4. Sampling &amp; aliasing<br>5. Filtering in frequency domain – steps<br>6. Low-pass: ideal, Butterworth, Gaussian<br>7. High-pass filters<br>8. Unsharp, high-boost, HFE, Laplacian<br>9. Homomorphic filtering<br>10. DCT, DST, Haar<br>11. Wavelets / DWT<br>12. Compression fundamentals<br>13. Huffman &amp; entropy<br>14. RLE, symbol-based, bit-plane coding<br>15. Block transform coding &amp; JPEG/JPEG2000</div>
+
+<h2>1. Frequency in Images</h2>
+<ul><li><b>Low frequencies</b> = slowly varying intensity (smooth regions, overall illumination, average brightness).</li>
+<li><b>High frequencies</b> = rapid changes (edges, fine detail, texture, noise).</li>
+<li>Fourier: any periodic function = sum of sines/cosines of different frequencies (Fourier series); even non-periodic functions (finite area under curve) = integral of sines/cosines weighted (Fourier transform). The function can be recovered by the inverse – no information lost.</li>
+<li><b>Why filter in frequency domain:</b> convolution in space ⇔ multiplication in frequency (convolution theorem) → large kernels become cheap (FFT: O(MN log MN)); filter design is intuitive (pick which frequencies to pass); periodic noise appears as isolated spikes that are easy to notch out (Q37).</li></ul>
+
+<h2>2. The Discrete Fourier Transform</h2>
+<div class="f">1-D: &nbsp; F(u) = Σ<sub>x=0</sub><sup>M−1</sup> f(x)·e<sup>−j2πux/M</sup>, &nbsp; u = 0…M−1 &nbsp;&nbsp;&nbsp; f(x) = (1/M) Σ<sub>u=0</sub><sup>M−1</sup> F(u)·e<sup>+j2πux/M</sup></div>
+<div class="f">2-D: &nbsp; F(u,v) = Σ<sub>x</sub>Σ<sub>y</sub> f(x,y)·e<sup>−j2π(ux/M + vy/N)</sup> &nbsp;&nbsp;&nbsp; f(x,y) = (1/MN) Σ<sub>u</sub>Σ<sub>v</sub> F(u,v)·e<sup>+j2π(ux/M + vy/N)</sup></div>
+<p>Euler: e<sup>jθ</sup> = cos θ + j sin θ. For M = 4 the kernel e<sup>−j2πux/4</sup> takes only values 1, −j, −1, j. Use this matrix (rows u, columns x):</p>
+<table class="m"><tr><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>1</td><td>−j</td><td>−1</td><td>j</td></tr><tr><td>1</td><td>−1</td><td>1</td><td>−1</td></tr><tr><td>1</td><td>j</td><td>−1</td><td>−j</td></tr></table>
+<span>&nbsp;For the IDFT use the conjugate (swap j and −j) and divide by 4. For M = 2: F(0) = f0 + f1, F(1) = f0 − f1.</span>
+<h3>Key terms &amp; properties</h3>
+<ul>
+<li><b>Spectrum (magnitude)</b> |F| = √(R² + I²); <b>phase</b> φ = tan<sup>−1</sup>(I/R); <b>power spectrum</b> P = |F|². Phase carries most of the shape/structure information.</li>
+<li><b>DC component</b> F(0,0) = Σ f(x,y) = MN × average intensity → largest value. It sits at the corner of the raw DFT.</li>
+<li><b>Centering:</b> multiply f(x,y) by (−1)<sup>x+y</sup> before the DFT → F(u − M/2, v − N/2): DC moves to the centre, low frequencies cluster in the middle so the spectrum is symmetric and easy to interpret/filter (Q1).</li>
+<li><b>Log display:</b> D = c·log(1 + |F|) because the DC term dwarfs everything else (dynamic range of millions) — otherwise only a bright dot is visible (Q22).</li>
+<li><b>Periodicity:</b> F(u,v) = F(u+M, v) = F(u, v+N). <b>Conjugate symmetry</b> (real f): F(u,v) = F*(−u,−v), so |F(u,v)| = |F(−u,−v)| → only about half the coefficients are unique (Q113); for 1-D real input F(M−u) = F*(u).</li>
+<li><b>Translation:</b> shifting f changes only the phase, not |F|. <b>Rotation</b> of f rotates F by the same angle. <b>Separability:</b> 2-D DFT = 1-D DFTs on rows then columns. <b>Linearity</b> holds.</li>
+<li><b>Convolution theorem:</b> f ⋆ h ⇔ F·H; f·h ⇔ F ⋆ H (with 1/MN). Needs zero-padding to P ≥ A + B − 1 to avoid wraparound error.</li>
+<li>Energy concentrated in the centre of a centred spectrum ⇒ the image is mostly smooth (Q27). Spatial domain vs frequency domain: spatial operates on pixels directly; frequency operates on the transform (global frequency content).</li></ul>
+
+<h2>3. Worked DFT / IDFT Numericals</h2>
+<div class="ex"><b class="t">f = [4, 2] (M = 2):</b> F(0) = 4 + 2 = <b>6</b>, F(1) = 4 − 2 = <b>2</b>. Check symmetry: real input → real symmetric output ✓; IDFT: (6+2)/2 = 4, (6−2)/2 = 2 ✓.</div>
+<div class="ex"><b class="t">f = [1, 2, 1, 0]:</b> F(0) = 4; F(1) = 1 + 2(−j) + 1(−1) + 0 = <b>−2j</b>; F(2) = 1 − 2 + 1 − 0 = 0; F(3) = 1 + 2j − 1 = <b>2j</b>. → F = [4, −2j, 0, 2j]; DC = 4 (average 1 × 4). Note F(3) = F*(1).</div>
+<div class="ex"><b class="t">f = [3, 0, 1, 2]:</b> F(0) = 6; F(1) = 3 + 0 − 1 + 2j = <b>2 + 2j</b>; F(2) = 3 − 0 + 1 − 2 = <b>2</b>; F(3) = 3 − 1 − 2j = <b>2 − 2j</b>.</div>
+<div class="ex"><b class="t">f = [2, 1, 0, 1]:</b> F = [4, 2, 0, 2] (F(1) = 2 − j + 0 + j = 2); magnitude spectrum = [4, 2, 0, 2].</div>
+<div class="ex"><b class="t">f = [5, 5, 5, 5]:</b> F = [20, 0, 0, 0] → constant signal = only DC, no variation. &nbsp; <b>f = [1, 0, 1, 0]:</b> F = [2, 0, 2, 0] (energy at DC and the highest frequency u = 2, the alternating pattern); IDFT back: (2+2)/4 = 1, 0, 1, 0 ✓. &nbsp; <b>f = [1, 2, 3, 4]:</b> DC = 10 = 4 × mean 2.5 (full F = [10, −2+2j, −2, −2−2j]).</div>
+<div class="ex"><b class="t">2-D, f = [1 1; 1 1]:</b> F(0,0) = 4, all others 0 → F = [4 0; 0 0]. Only the DC term; constant image has no spatial variation.</div>
+<div class="ex"><b class="t">IDFT of [6, 2, 0, 2]:</b> f(x) = ¼ Σ F(k)e<sup>+j2πkx/4</sup>. x=0: (6+2+0+2)/4 = <b>2.5</b>; x=1: (6 + 2j + 0 − 2j)/4 = <b>1.5</b>; x=2: (6 − 2 + 0 − 2)/4 = <b>0.5</b>; x=3: (6 − 2j + 2j)/4 = <b>1.5</b>. → [2.5, 1.5, 0.5, 1.5].</div>
+<div class="ex"><b class="t">IDFT of [4, 0, 4, 0]</b> → [2, 0, 2, 0]. &nbsp; <b>IDFT of [8, 0, 0, 0]</b> → [2, 2, 2, 2] (pure DC ⇒ constant).</div>
+<div class="ex"><b class="t">IDFT of [10, 2 − 2j, 0, 2 + 2j]:</b> x=0: (10 + 2 − 2j + 0 + 2 + 2j)/4 = 14/4 = <b>3.5</b>; x=1: [10 + (2−2j)(j) + (2+2j)(−j)]/4 = [10 + (2+2j) + (2−2j)]/4 = <b>3.5</b>; x=2: [10 − (2−2j) − (2+2j)]/4 = 6/4 = <b>1.5</b>; x=3: [10 + (2−2j)(−j) + (2+2j)(j)]/4 = [10 + (−2−2j) + (−2+2j)]/4 = 6/4 = <b>1.5</b>. → <b>[3.5, 3.5, 1.5, 1.5]</b>.
+<div class="warn" style="margin-top:4px">The official Q&amp;A file writes the last value as 3.5 — that is a typo; x = 3 gives 1.5 (verified numerically). Write 1.5.</div></div>
+<div class="ex"><b class="t">Magnitude &amp; phase of F = 8 + 2j:</b> |F| = √(64 + 4) = √68 = <b>8.25</b>; φ = tan<sup>−1</sup>(2/8) = <b>14.04°</b> (0.245 rad).</div>
+
+<h2>4. Sampling &amp; Aliasing</h2>
+<ul><li><b>Sampling theorem:</b> a band-limited function with highest frequency μ<sub>max</sub> can be recovered from samples if the sampling rate &gt; 2μ<sub>max</sub> (Nyquist rate).</li>
+<li><b>Aliasing:</b> under-sampling makes high frequencies fold back and appear as low ones (overlapping periods of the spectrum). In images: <b>jaggies</b>, broken thin lines, <b>Moiré patterns</b> (beat patterns from two gratings / scanning printed halftones), wagon-wheel effect in video.</li>
+<li>Once sampled, aliasing can't be removed. <b>Reduce it</b> by smoothing (low-pass / anti-aliasing filter) <b>before</b> sampling/resampling — this limits the bandwidth so the remaining frequencies satisfy Nyquist (Q25). Costs some sharpness.</li>
+<li><b>Resampling:</b> shrinking = decimation (risk of aliasing → blur first); zooming = interpolation (nearest, bilinear, bicubic).</li></ul>
+
+<h2>5. Filtering in the Frequency Domain — Steps</h2>
+<ol><li>Given f(x,y) of size M×N, pad to P = 2M, Q = 2N (avoid wraparound).</li>
+<li>Multiply by (−1)<sup>x+y</sup> to centre.</li>
+<li>Compute DFT F(u,v).</li>
+<li>Multiply by a real, symmetric filter: G = H(u,v)·F(u,v) (zero-phase-shift filter).</li>
+<li>Inverse DFT, take the real part, multiply by (−1)<sup>x+y</sup>.</li>
+<li>Crop the top-left M×N region.</li></ol>
+<p>D(u,v) = √[(u − P/2)² + (v − Q/2)²] = distance from the centre of the frequency rectangle. D<sub>0</sub> = cutoff frequency.</p>
+
+<h2>6. Smoothing (Low-pass) Filters</h2>
+<table><tr><th>Filter</th><th>H(u,v)</th><th>Transition</th><th>Ringing</th></tr>
+<tr><td>Ideal (ILPF)</td><td>1 if D ≤ D<sub>0</sub>; 0 if D &gt; D<sub>0</sub></td><td>abrupt</td><td>strong (sinc in space)</td></tr>
+<tr><td>Butterworth (BLPF), order n</td><td>1 / [1 + (D/D<sub>0</sub>)<sup>2n</sup>]</td><td>gradual; sharper as n ↑ (n large → ideal)</td><td>none for n = 1, visible for n ≥ 2 and grows with n</td></tr>
+<tr><td>Gaussian (GLPF)</td><td>e<sup>−D²/2D<sub>0</sub>²</sup></td><td>smoothest</td><td>none (Gaussian in space)</td></tr></table>
+<p>At D = D<sub>0</sub>: BLPF = 0.5, GLPF = e<sup>−0.5</sup> = 0.607. Ideal LPF passes a fraction of total power within radius D<sub>0</sub>; the power enclosed decides blur. <b>Sharpest transition</b> = ideal (Q33); most natural, no ringing = Gaussian. Applications: smoothing text breaks (character repair), cosmetic skin smoothing, removing scan lines/noise in satellite images. A Gaussian LPF on a document with σ (D<sub>0</sub>) = 20 suppresses high-frequency speckle but also softens edges and thin strokes of fine text (Q4).</p>
+<div class="ex"><b class="t">Numericals.</b> ILPF D<sub>0</sub> = 5: D = 2 → pass (H = 1), D = 5 → pass (≤ D<sub>0</sub>), D = 8 → reject (H = 0).<br>
+BLPF D<sub>0</sub> = 10, n = 2, D = 5: H = 1/[1 + (0.5)<sup>4</sup>] = 1/1.0625 = <b>0.941</b>.<br>
+GLPF D<sub>0</sub> = 10, D = 5: H = e<sup>−25/200</sup> = e<sup>−0.125</sup> = <b>0.882</b>. &nbsp; (If the slide form e<sup>−D²/D<sub>0</sub>²</sup> without the 2 is used: e<sup>−0.25</sup> = 0.779 — state your formula.)<br>
+H(2) = 0.95, H(10) = 0.5, H(20) = 0.05 → passes low, attenuates high with a smooth fall, half power-ish at 10 → a <b>low-pass (Butterworth-like) filter, D<sub>0</sub> ≈ 10</b>.</div>
+
+<h2>7. Sharpening (High-pass) Filters</h2>
+<div class="f">H<sub>HP</sub>(u,v) = 1 − H<sub>LP</sub>(u,v)</div>
+<table><tr><th>Filter</th><th>H(u,v)</th></tr>
+<tr><td>Ideal HPF</td><td>0 if D ≤ D<sub>0</sub>; 1 if D &gt; D<sub>0</sub></td></tr>
+<tr><td>Butterworth HPF</td><td>1 / [1 + (D<sub>0</sub>/D)<sup>2n</sup>]</td></tr>
+<tr><td>Gaussian HPF</td><td>1 − e<sup>−D²/2D<sub>0</sub>²</sup></td></tr></table>
+<ul><li>HPF removes the DC term → output has zero average, looks dark with only edges. Add a constant or use HFE to keep tones.</li>
+<li><b>Ideal HPF rings</b> because its sharp cutoff corresponds to a sinc-like spatial kernel whose side lobes create ripples/halos around edges (Q39). Butterworth: less; Gaussian: smoothest, no ringing.</li>
+<li>Applications: thin crack detection, fingerprint ridge enhancement (suppress slowly varying background, boost ridges) — a Gaussian/Butterworth HPF or HFE (Q11, Q35). Over-use amplifies noise and loses tonal information (Q9).</li></ul>
+<div class="ex"><b class="t">IHPF D<sub>0</sub> = 10:</b> D = 4 → 0 (blocked), D = 10 → 0 (blocked, since D ≤ D<sub>0</sub>), D = 15 → 1 (passed).</div>
+
+<h2>8. Unsharp Masking, High-boost, High-Frequency Emphasis, Laplacian</h2>
+<div class="f">Mask: g<sub>mask</sub> = f − f<sub>LP</sub> &nbsp;&nbsp; Sharpened: g = f + k·g<sub>mask</sub> &nbsp;&nbsp; (k = 1 unsharp masking, k &gt; 1 high-boost)<br>
+Alternative high-boost form: f<sub>hb</sub> = A·f − f<sub>LP</sub> = (A − 1)f + f<sub>HP</sub> &nbsp; (A = 1 → plain high-pass; A &gt; 1 → high-pass plus part of original, brighter)<br>
+Frequency domain: g = F<sup>−1</sup>{[1 + k·H<sub>HP</sub>]F} ; &nbsp; HFE: g = F<sup>−1</sup>{[k<sub>1</sub> + k<sub>2</sub>H<sub>HP</sub>]F}, k<sub>1</sub> ≥ 0 keeps DC/tones, k<sub>2</sub> &gt; 1 boosts high frequencies</div>
+<div class="ex"><b class="t">QB numericals.</b>
+<ul><li>f = 100, f̄ = 90, k = 1: mask = 10, g = <b>110</b>.</li>
+<li>f = 120, f̄ = 100, k = 1: mask = 20, g = <b>140</b>.</li>
+<li>f = 90, f̄ = 75: mask = <b>15</b>.</li>
+<li>f = 80, f̄ = 70, k = 2: mask 10, g = 80 + 20 = <b>100</b> (pixel pushed further from its blurred value → edge contrast ↑).</li>
+<li>High-boost g = A f − f̄, A = 1.5, f = 100, f̄ = 80: g = 150 − 80 = <b>70</b>.</li>
+<li>A = 2, f = 150, f̄ = 110: g = 300 − 110 = <b>190</b>.</li></ul></div>
+<ul><li>Increasing k / A ⇒ stronger edges but more noise &amp; halo/overshoot; reduce k if edges look exaggerated (Q29). High-boost (A = 2.5) sharpens more than unsharp masking because it adds a larger multiple of the high-frequency mask on top of the original (Q118).</li>
+<li>For a radiograph, <b>unsharp masking is preferred over a pure HPF</b>: k controls the strength and the original's low frequencies are kept, so edges are enhanced without wiping tones or amplifying noise as much (Q40).</li>
+<li><b>Laplacian in frequency domain:</b> H(u,v) = −4π²(u² + v²) = −4π²D²(u,v) (centred). g = f − ∇²f, i.e. g = F<sup>−1</sup>{[1 + 4π²D²]F} after normalising.</li></ul>
+
+<h2>9. Homomorphic Filtering</h2>
+<p>Illumination–reflectance model f = i·r. Illumination i varies slowly → <b>low frequencies</b>; reflectance r has edges/detail → <b>high frequencies</b>. The product can't be separated by the Fourier transform (F{i·r} ≠ F{i}·F{r}), but the log turns it into a sum:</p>
+<div class="f">z = ln f = ln i + ln r &nbsp;→ Z = F<sub>i</sub> + F<sub>r</sub> &nbsp;→ S = H·Z &nbsp;→ s = F<sup>−1</sup>{S} &nbsp;→ g = e<sup>s</sup></div>
+<p><b>Steps:</b> ln → DFT → H(u,v) → IDFT → exp. Filter: H(u,v) = (γ<sub>H</sub> − γ<sub>L</sub>)[1 − e<sup>−c·D²/D<sub>0</sub>²</sup>] + γ<sub>L</sub>, with <b>γ<sub>L</sub> &lt; 1</b> (attenuate low frequencies = illumination) and <b>γ<sub>H</sub> &gt; 1</b> (amplify high = reflectance); c controls slope. Effect: <b>simultaneous dynamic-range compression and contrast enhancement</b> — dark regions brightened, bright regions toned down, details sharpened. Used for X-rays with uneven exposure, night surveillance, documents under shadows, PET scans (Q7, Q17, Q18, Q32, Q43, Q116).</p>
+<div class="tip">Exam line: "The log converts the multiplicative i·r into additive ln i + ln r, so a linear frequency filter can act on illumination and reflectance separately; the exp at the end undoes the log."</div>
+
+<h2>10. Image Transforms: DCT, DST, Haar</h2>
+<h3>Discrete Cosine Transform (DCT-II)</h3>
+<div class="f">C(u) = α(u) Σ<sub>x=0</sub><sup>N−1</sup> f(x)·cos[(2x+1)uπ / 2N], &nbsp; α(0) = √(1/N), α(u) = √(2/N) for u ≥ 1<br>
+2-D: C(u,v) = α(u)α(v) ΣΣ f(x,y) cos[(2x+1)uπ/2N] cos[(2y+1)vπ/2N]</div>
+<ul><li>Real-valued (no complex numbers), orthogonal, separable, fast algorithms.</li>
+<li><b>Energy compaction</b>: for natural images most energy is in a few low-frequency coefficients (top-left) → the rest can be quantized coarsely/zeroed → compression. This is the property asked in Q53/Q60/Q90.</li>
+<li>Implicit <b>even symmetric extension</b> ⇒ fewer boundary discontinuities than the DFT (which assumes periodic wrap → spurious high frequencies) ⇒ less blocking/ringing. Used in JPEG, MPEG, H.26x.</li>
+<li>The transform itself doesn't reduce samples (64 in → 64 out); compression comes from quantizing/discarding small coefficients and entropy coding (Q52).</li></ul>
+<div class="ex"><b class="t">2-point DCT of f = [2, 4]:</b> C(0) = √(1/2)(2 + 4) = 6/√2 = <b>4.243</b>; C(1) = √(2/2)[2 cos(π/4) + 4 cos(3π/4)] = (2 − 4)(0.7071) = <b>−1.414</b>. (Check energy: 4 + 16 = 20 = 4.243² + 1.414² ✓.)</div>
+<p><b>DST:</b> uses sines (odd symmetric extension); good for images with zero boundary values; less compaction than DCT for typical images.</p>
+<h3>Haar Transform</h3>
+<ul><li>Simplest and oldest wavelet; basis functions are rectangular (+1/−1 pulses) of different widths and positions → <b>localised</b> in space; real, orthogonal; very fast (only adds/subtracts). T = H·F·H<sup>T</sup>.</li>
+<li>N = 2: H<sub>2</sub> = (1/√2)[1 1; 1 −1]. N = 4: (1/2)[1 1 1 1; 1 1 −1 −1; √2 −√2 0 0; 0 0 √2 −√2].</li>
+<li><b>Averaging/differencing view:</b> pairwise averages (a+b)/2 give the smooth (approximation) part, pairwise differences (a−b)/2 give the detail part; repeat on the averages.</li>
+<li>Smooth regions → near-zero detail coefficients (compressible); sharp boundaries → large detail coefficients exactly at that location (Q55).</li></ul>
+<div class="ex"><b class="t">1-D Haar example:</b> [9, 7, 3, 5] → averages [8, 4], details [1, −1] → next level: average [6], detail [2] → coefficients <b>[6, 2, 1, −1]</b>. (Orthonormal version scales by √2 each level: [12, 4, √2, −√2].)</div>
+<table><tr><th></th><th>Haar</th><th>DCT</th></tr>
+<tr><td>Basis</td><td>square pulses, compact support</td><td>cosines spanning the whole block</td></tr>
+<tr><td>Localisation</td><td>space + scale (multiresolution)</td><td>frequency only (within block)</td></tr>
+<tr><td>Compaction</td><td>good for piecewise-constant images</td><td>excellent for smooth natural images</td></tr>
+<tr><td>Use</td><td>wavelet/JPEG2000-style, edge analysis, fast</td><td>JPEG / MPEG block coding</td></tr></table>
+
+<h2>11. Wavelets &amp; the Discrete Wavelet Transform</h2>
+<ul><li>Fourier basis functions are infinite sinusoids → only <b>global</b> frequency info (you know which frequencies exist, not where). Wavelets are small waves of limited duration → <b>both frequency (scale) and spatial localisation</b> (Q57, Q58, Q93).</li>
+<li><b>Subband coding / 2-D channel (filter) bank:</b> filter rows and columns with a low-pass h<sub>φ</sub> and high-pass h<sub>ψ</sub>, downsample by 2 → four subbands per level:
+<b>LL (approximation)</b>, <b>LH (horizontal detail)</b>, <b>HL (vertical detail)</b>, <b>HH (diagonal detail)</b>. Repeat on LL for more levels (pyramid). Synthesis bank upsamples and recombines (perfect reconstruction).</li>
+<li>DWT: W<sub>φ</sub>(j<sub>0</sub>, k) approximation coefficients + W<sub>ψ</sub>(j, k) detail coefficients; Fast Wavelet Transform = Mallat's filter-bank algorithm, O(N).</li>
+<li><b>Advantages:</b> multiresolution, energy compaction into LL + few large details, no blocking artifacts (whole image), scalable/progressive transmission, edge-aware denoising.</li>
+<li><b>Compression via DWT:</b> most detail coefficients are near zero; threshold them to 0 → few non-zeros to store; major structure (LL + large details at edges) is preserved (Q119).</li></ul>
+
+<h2>12. Image Compression Fundamentals</h2>
+<div class="f">Compression ratio C = n<sub>1</sub>/n<sub>2</sub> &nbsp;&nbsp; Relative data redundancy R = 1 − 1/C &nbsp;&nbsp; % saved = (1 − n<sub>2</sub>/n<sub>1</sub>) × 100</div>
+<p><b>Three redundancies:</b></p>
+<ol><li><b>Coding redundancy</b> – fixed-length codes waste bits when symbols are not equally likely → fix with variable-length codes (Huffman, arithmetic).</li>
+<li><b>Spatial &amp; temporal (inter-pixel) redundancy</b> – neighbouring pixels are correlated → run-length, predictive coding, transforms.</li>
+<li><b>Irrelevant information (psychovisual)</b> – info the eye ignores → quantization (lossy).</li></ol>
+<table><tr><th>Lossless</th><th>Lossy</th></tr>
+<tr><td>exact reconstruction; ratio ~2–10:1; Huffman, RLE, LZW, arithmetic, bit-plane, PNG, GIF, lossless JPEG-LS</td><td>approximation; ratio 10–100:1+; quantization of transform coefficients; JPEG, JPEG2000 (lossy mode), MPEG</td></tr>
+<tr><td>medical archives, legal documents, satellite data, line art (Q61, Q63)</td><td>photos, web images, video streaming, social media</td></tr></table>
+<p>A cloud store may use lossless for medical/legal/scientific images (exactness, liability) and lossy for user photos/thumbnails (perceptual quality enough, huge savings) (Q98).</p>
+<p><b>Fidelity criteria:</b> objective — RMS error e<sub>rms</sub> = √[(1/MN)ΣΣ(f̂ − f)²], mean-square SNR = ΣΣf̂² / ΣΣ(f̂ − f)², PSNR; subjective — human rating scales (excellent…unusable).</p>
+<p><b>Compression system:</b> Encoder = <b>Mapper</b> (reduce spatial redundancy; reversible: transform, run-lengths, prediction) → <b>Quantizer</b> (reduce irrelevance; irreversible — the only lossy step, omitted in lossless) → <b>Symbol coder</b> (reduce coding redundancy; Huffman). Decoder = symbol decoder → inverse mapper (no inverse quantizer is possible).</p>
+<p>Formats/containers: BMP, GIF (LZW), PNG (lossless, deflate), JPEG, JPEG2000, TIFF (container), DICOM (medical container), JBIG2 (bi-level).</p>
+<div class="ex"><b class="t">Numericals.</b> 1024×1024×8 = 8,388,608 bits = 1,048,576 B = 1024 KB. &nbsp; 800 KB → 200 KB: C = 4:1, R = 0.75, saved 75%. &nbsp; 1000 images × 5 MB = 5000 MB; 4:1 → 1250 MB stored, <b>3750 MB saved</b>.</div>
+
+<h2>13. Entropy &amp; Huffman Coding</h2>
+<div class="f">Self-information I(a) = −log<sub>2</sub>P(a) &nbsp;&nbsp; Entropy H = −Σ p<sub>k</sub> log<sub>2</sub> p<sub>k</sub> bits/symbol (lower bound on average code length, lossless)<br>
+Average length L<sub>avg</sub> = Σ p<sub>k</sub> l<sub>k</sub> &nbsp;&nbsp; Efficiency η = H / L<sub>avg</sub></div>
+<p><b>Huffman algorithm:</b> (1) sort probabilities; (2) combine the two smallest into a node; (3) re-sort and repeat until one node (=1); (4) assign 0/1 to branches going back; codeword = path from root. Produces an optimal <b>prefix-free</b> (instantaneous, uniquely decodable) <b>variable-length</b> code: frequent symbols get shorter codes (Q66, Q76, Q101). Ties can produce different codes with the <b>same</b> L<sub>avg</sub>.</p>
+<div class="ex"><b class="t">{0.5, 0.25, 0.125, 0.125}:</b> 0.125+0.125 = 0.25 → 0.25+0.25 = 0.5 → 0.5+0.5 = 1. Codes A 0, B 10, C 110, D 111 → lengths 1, 2, 3, 3. L = 0.5 + 0.5 + 0.375 + 0.375 = <b>1.75 bits</b>. Entropy = 0.5(1) + 0.25(2) + 0.125(3)·2 = <b>1.75</b> → efficiency 100% (dyadic probabilities).</div>
+<div class="ex"><b class="t">{0.4, 0.3, 0.2, 0.1}:</b> 0.1+0.2 = 0.3 → 0.3+0.3 = 0.6 → 0.6+0.4. Lengths 1, 2, 3, 3 → L = 0.4 + 0.6 + 0.6 + 0.3 = <b>1.9 bits</b>; H = 1.846; η = 97.2%.</div>
+<div class="ex"><b class="t">{0.4, 0.2, 0.15, 0.15, 0.1}:</b> 0.1+0.15 = 0.25; 0.15+0.2 = 0.35; 0.25+0.35 = 0.6; 0.4+0.6 = 1. Lengths A1, others 3 → L = 0.4 + 3(0.6) = <b>2.2 bits</b> (codes e.g. A 0, C 100, E 101, D 110, B 111).</div>
+<div class="ex"><b class="t">{0.6, 0.3, 0.1}:</b> 0.1+0.3 = 0.4; 0.4+0.6. Codes A 0, B 10, C 11 → L = 0.6 + 0.6 + 0.2 = <b>1.4 bits</b>. &nbsp; <b>{0.45, 0.25, 0.2, 0.1}:</b> 0.1+0.2 = 0.3; 0.25+0.3 = 0.55; lengths 1, 2, 3, 3 → L = 0.45 + 0.5 + 0.6 + 0.3 = <b>1.85 bits</b> (vs 2 bits fixed).</div>
+
+<h2>14. Run-Length, Symbol-Based &amp; Bit-Plane Coding</h2>
+<h3>Run-Length Encoding (RLE)</h3>
+<p>Replace runs of identical values by (value, run length). Excellent for binary/document images with long white runs (fax); for natural images runs are short, so RLE can even <b>expand</b> the data (Q72). Often RLE output is Huffman-coded (e.g. JPEG zero-runs, CCITT).</p>
+<ul><li><b>CCITT Group 3 (1-D, Modified Huffman):</b> each scan line = alternating white/black run lengths, coded with Huffman tables (terminating codes 0–63 + makeup codes in multiples of 64); line starts with a white run (length 0 allowed).</li>
+<li><b>CCITT Group 3/4 2-D (READ / MMR):</b> code each line relative to the previous reference line using changing elements a0, a1, a2, b1, b2 (pass, vertical, horizontal modes); Group 4 = pure 2-D, better compression.</li></ul>
+<div class="ex"><b class="t">111110000011111100</b> → (1,5)(0,5)(1,6)(0,2) — 4 runs. &nbsp; <b>0000000000111110000001111</b> → (0,10)(1,5)(0,6)(1,4) — 4 run entries (25 pixels). &nbsp; <b>AAAAABBBCCAAAA</b> → (A,5)(B,3)(C,2)(A,4): 14 units → 8 units. &nbsp; Runs 12 zeros, 8 ones, 20 zeros, 5 ones = 45 bits directly vs 4 run lengths (+ start value) with RLE.</div>
+<div class="tip">Scanned document (mostly white): RLE is generally better because it exploits <b>consecutive</b> runs (spatial redundancy); Huffman only exploits symbol frequency (coding redundancy). Best: RLE + Huffman on the run lengths (Q73). Binary masks across frames: RLE compresses each mask strongly; bit-plane representation for a binary mask is just one plane, so it gives no gain on its own (Q103).</div>
+<h3>Symbol-based (token) coding — JBIG2</h3>
+<p>Repeated sub-images (characters/glyphs) are stored once in a <b>symbol dictionary</b>; the image is coded as a list of (x, y, symbol index) triplets. Very effective for text documents. JBIG2 supports lossless, lossy (pattern-matching &amp; substitution), and generic/halftone regions.</p>
+<h3>Bit-plane coding</h3>
+<p>Split an m-bit image into m binary planes and code each with a binary method (RLE, CCITT). Higher planes are smooth (long runs, compress well); low planes look like noise. Small gray changes (127 → 128 = 01111111 → 10000000) flip all planes, so the <b>Gray code</b> is used: g<sub>m−1</sub> = a<sub>m−1</sub>, g<sub>i</sub> = a<sub>i</sub> ⊕ a<sub>i+1</sub> — successive values differ in one bit. Discarding lower planes = coarser quantization: storage ÷ (8/k), image still recognisable with 4 MSB planes but false contouring appears (Q82, Q106).</p>
+
+<h2>15. Block Transform Coding &amp; JPEG</h2>
+<ol><li><b>Subdivide</b> into n×n sub-images (8×8 typical): local stats, cheap transforms, parallel; blocks 8×8 or 16×16 balance compaction vs complexity.</li>
+<li><b>Transform</b> each block (DCT preferred: best compaction of fixed transforms, near the optimal KLT; little blocking; DFT worse, WHT simplest).</li>
+<li><b>Quantize / bit-allocate:</b> <b>zonal coding</b> keeps coefficients in a fixed zone of max variance (low frequencies); <b>threshold coding</b> keeps those above a threshold (adaptive; global, per-block, or N-largest). Where information is <b>lost</b>.</li>
+<li><b>Entropy code</b> the retained coefficients (zig-zag scan, RLE of zeros, Huffman).</li></ol>
+<p><b>Blocking artifacts:</b> each block is quantized independently, so at high compression the DC levels of neighbouring blocks don't match and block edges become visible (Q86).</p>
+<div class="ex"><b class="t">Numericals.</b> Keep 12 of 64 → discard 52/64 = <b>81.25%</b>. Keep 16 of 64 → <b>75%</b> reduction. Keep 20 of 64 → only 20 non-zeros + their positions (RLE of zeros) → ≈ 3.2:1 before entropy coding. 256×256 / 8×8 = 32×32 = <b>1024 blocks</b>; 512×512 → 4096 blocks; 64×64 → 64 blocks.</div>
+<h3>JPEG (baseline, lossy) pipeline</h3>
+<ol><li>(Colour) RGB → YCbCr, chroma subsampling.</li>
+<li>Split into 8×8 blocks; <b>level shift</b> by −128 (2<sup>k−1</sup>).</li>
+<li>2-D <b>DCT</b> of each block.</li>
+<li><b>Quantize</b>: T̂(u,v) = round[T(u,v)/Z(u,v)] using the normalisation (quantization) table; scaling Z controls quality.</li>
+<li><b>Zig-zag</b> reorder (low → high frequencies) → long zero runs.</li>
+<li>DC coefficient: DPCM (difference from previous block's DC), Huffman coded; AC: RLE of zeros + Huffman (EOB symbol).</li>
+<li>Decoder reverses: decode → de-normalise (multiply by Z) → IDCT → +128.</li></ol>
+<p><b>JPEG2000:</b> wavelet (DWT) on the whole image/tiles instead of 8×8 DCT, embedded block coding with arithmetic coding, both lossy &amp; lossless, progressive (quality/resolution scalability), ROI coding; no blocking (blurring/ringing instead) and better quality at high compression, but more computation.</p>
+<div class="ex"><b class="t">Full chain for a 64×64 image (Q120):</b> 64 blocks of 8×8 → level shift → DCT (lossless, reversible) → threshold/quantize small coefficients to 0 (<b>loss happens here</b>) → zig-zag + entropy code → store. Decode: entropy decode → de-quantize → IDCT → +128 → reassemble blocks. Reconstruction is close but not identical.</div>
+<div class="tip"><b>Transform coding vs quantization vs entropy coding (Q108):</b> transform concentrates energy (no loss) → quantization throws away precision of small/high-frequency coefficients (loss, biggest saving) → entropy coding packs the resulting skewed symbol stream with variable-length codes (lossless).</div>

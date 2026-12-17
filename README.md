@@ -70,7 +70,7 @@ The scripts run on your machine (Claude Code) or in Claude's sandbox (claude.ai)
 
 You can use the scripts on their own too:
 ```
-python skills/pesu-prep/scripts/inventory.py <folder> --text-dir inv > inventory.md
+python skills/pesu-prep/scripts/inventory.py <folder> --text-dir inv --out inventory.md
 python skills/pesu-prep/scripts/build_notes.py U1_Notes.body.html --out out/
 python skills/pesu-prep/scripts/build_slides.py config.json
 ```

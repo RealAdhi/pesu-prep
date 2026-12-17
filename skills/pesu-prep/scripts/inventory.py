@@ -2,7 +2,7 @@
 """Inventory every PDF/PPTX/DOCX under one or more folders and find duplicate / superset versions.
 
 Usage:
-  python3 inventory.py <folder> [<folder> ...] --text-dir <dir> > inventory.md
+  python3 inventory.py <folder> [<folder> ...] --text-dir <dir> --out inventory.md
 
 For every document it records: pages, extractable text chars on the first pages (0 => scanned,
 read as images), session/year strings found inside (e.g. "Aug – Dec 2026", "2022"), course
@@ -35,6 +35,13 @@ def main():
     tdir = pathlib.Path("inventory_text")
     if "--text-dir" in args:
         i = args.index("--text-dir"); tdir = pathlib.Path(args[i + 1]); args = args[:i] + args[i + 2:]
+    if "--out" in args:
+        # Write UTF-8 directly: PowerShell 5.1 `>` re-encodes as UTF-16 and cp1252 stdout crashes on Σ, →, ≤ ...
+        i = args.index("--out"); outp = pathlib.Path(args[i + 1]); args = args[:i] + args[i + 2:]
+        outp.parent.mkdir(parents=True, exist_ok=True)
+        sys.stdout = open(outp, "w", encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")
     tdir.mkdir(parents=True, exist_ok=True)
     tmp = tdir / "_converted"; tmp.mkdir(exist_ok=True)
     docs = []

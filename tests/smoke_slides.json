@@ -1,0 +1,15 @@
+{
+  "course": "Smoke test",
+  "out_dir": "_smoke/slides",
+  "units": [
+    {
+      "unit": 1,
+      "title": "Unit 1 smoke",
+      "source": "_smoke/notes/example_U1_Notes.pdf",
+      "sections": [
+        {"start": 1, "end": 6, "topic": "First half", "priority": 3},
+        {"start": 7, "end": 12, "topic": "Second half", "priority": 1}
+      ]
+    }
+  ]
+}

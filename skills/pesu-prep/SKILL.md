@@ -58,7 +58,7 @@ for in-scope units (skip References), save on-page MCQs/FAQs as markdown, copy n
    (≤ 50 files / ≤ 500 MB per call).
 
 ## Phase 3 — Inventory & pick the right version
-1. Run `python3 scripts/inventory.py <staged dirs/files> --text-dir /tmp/inv > /tmp/inventory.md`.
+1. Run `python3 scripts/inventory.py <staged dirs/files> --text-dir /tmp/inv --out /tmp/inventory.md`.
 2. Decide, per unit and per material type, which file is canonical:
    - **SUPERSET beats subset** (a deck containing every page of another plus more wins, even if older).
    - IDENTICAL → keep one.
